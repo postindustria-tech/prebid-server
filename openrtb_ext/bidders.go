@@ -115,6 +115,7 @@ var coreBidderNames []BidderName = []BidderName{
 	BidderDefinemedia,
 	BidderDianomi,
 	BidderDisplayio,
+	BidderEcho,
 	BidderEdge226,
 	BidderDmx,
 	BidderDriftPixel,
@@ -513,6 +514,7 @@ const (
 	BidderDefinemedia       BidderName = "definemedia"
 	BidderDianomi           BidderName = "dianomi"
 	BidderDisplayio         BidderName = "displayio"
+	BidderEcho              BidderName = "echo"
 	BidderEdge226           BidderName = "edge226"
 	BidderDmx               BidderName = "dmx"
 	BidderDriftPixel        BidderName = "driftpixel"
