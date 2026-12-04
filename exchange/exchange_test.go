@@ -4391,8 +4391,13 @@ func TestStoredAuctionResponseAdServerDeal(t *testing.T) {
 	assert.Equal(t, &openrtb_ext.ExtResponseDebugAdServer{StrippedDeals: []openrtb_ext.ExtResponseDebugAdServerStrippedDeal{
 		{Seat: "rubicon", ImpID: "imp1", BidID: "bid2", Reason: "bidder rubicon is not in request.ext.prebid.as.apb"},
 	}}, responseExt.Debug.AdServer)
+	require.NotNil(t, responseExt.Prebid)
+	assert.Equal(t, &openrtb_ext.ExtResponsePrebidAdServer{Mode: openrtb_ext.AdServerModeParallel}, responseExt.Prebid.AdServer)
 
-	assert.Nil(t, holdAuction(0).Debug)
+	responseExt = holdAuction(0)
+	assert.Nil(t, responseExt.Debug)
+	require.NotNil(t, responseExt.Prebid)
+	assert.Equal(t, &openrtb_ext.ExtResponsePrebidAdServer{Mode: openrtb_ext.AdServerModeParallel}, responseExt.Prebid.AdServer)
 }
 
 func TestBuildStoredAuctionResponses(t *testing.T) {
@@ -5360,7 +5365,6 @@ func TestGetAllBids(t *testing.T) {
 		alternateBidderCodes           openrtb_ext.ExtAlternateBidderCodes
 		experiment                     *openrtb_ext.Experiment
 		hookExecutor                   hookexecution.StageExecutor
-		pbsRequestStartTime            time.Time
 		bidAdjustmentRules             map[string][]openrtb_ext.Adjustment
 		tmaxAdjustments                *TmaxAdjustmentsPreprocessed
 		adapterMap                     map[openrtb_ext.BidderName]AdaptedBidder
@@ -5391,9 +5395,8 @@ func TestGetAllBids(t *testing.T) {
 						},
 					},
 				},
-				conversions:         &currency.ConstantRates{},
-				hookExecutor:        hookexecution.EmptyHookExecutor{},
-				pbsRequestStartTime: time.Now(),
+				conversions:  &currency.ConstantRates{},
+				hookExecutor: hookexecution.EmptyHookExecutor{},
 				adapterMap: map[openrtb_ext.BidderName]AdaptedBidder{
 					openrtb_ext.BidderPubmatic: AdaptBidder(&goodSingleBidder{
 						httpRequest: &adapters.RequestData{
@@ -5466,8 +5469,7 @@ func TestGetAllBids(t *testing.T) {
 						},
 					},
 				},
-				hookExecutor:        hookexecution.EmptyHookExecutor{},
-				pbsRequestStartTime: time.Now(),
+				hookExecutor: hookexecution.EmptyHookExecutor{},
 				adapterMap: map[openrtb_ext.BidderName]AdaptedBidder{
 					openrtb_ext.BidderPubmatic: AdaptBidder(&goodSingleBidder{
 						httpRequest: &adapters.RequestData{
@@ -5549,8 +5551,7 @@ func TestGetAllBids(t *testing.T) {
 						},
 					},
 				},
-				hookExecutor:        hookexecution.EmptyHookExecutor{},
-				pbsRequestStartTime: time.Now(),
+				hookExecutor: hookexecution.EmptyHookExecutor{},
 				adapterMap: map[openrtb_ext.BidderName]AdaptedBidder{
 					openrtb_ext.BidderPubmatic: AdaptBidder(&goodSingleBidder{
 						httpRequest: &adapters.RequestData{
@@ -5617,8 +5618,7 @@ func TestGetAllBids(t *testing.T) {
 						},
 					},
 				},
-				hookExecutor:        hookexecution.EmptyHookExecutor{},
-				pbsRequestStartTime: time.Now(),
+				hookExecutor: hookexecution.EmptyHookExecutor{},
 				adapterMap: map[openrtb_ext.BidderName]AdaptedBidder{
 					openrtb_ext.BidderPubmatic: AdaptBidder(&goodSingleBidder{
 						httpRequest: &adapters.RequestData{
@@ -5657,7 +5657,7 @@ func TestGetAllBids(t *testing.T) {
 
 			adapterBids, adapterExtra, extraRespInfo := e.getAllBids(context.Background(), test.in.bidderRequests, test.in.bidAdjustments, nil,
 				test.in.conversions, test.in.accountDebugAllowed, test.in.globalPrivacyControlHeader, test.in.headerDebugAllowed, test.in.alternateBidderCodes, test.in.experiment,
-				test.in.hookExecutor, test.in.pbsRequestStartTime, test.in.bidAdjustmentRules, test.in.tmaxAdjustments, false, test.in.liveAdaptersPreferredMediaType)
+				test.in.hookExecutor, test.in.bidAdjustmentRules, test.in.tmaxAdjustments, false, test.in.liveAdaptersPreferredMediaType)
 
 			assert.Equalf(t, test.expected.extraRespInfo.bidsFound, extraRespInfo.bidsFound, "extraRespInfo.bidsFound mismatch")
 			assert.Equalf(t, test.expected.adapterBids, adapterBids, "adapterBids mismatch")
@@ -5730,7 +5730,7 @@ func TestGetAllBidsPassesAdServerConfig(t *testing.T) {
 	adServer := &openrtb_ext.ExtRequestPrebidAdServer{AllowPriority: true, AllowPriorityBidders: []string{"appnexus"}}
 
 	adapterBids, _, _ := e.getAllBids(context.Background(), bidderRequests, nil, adServer, &currency.ConstantRates{}, false, "", false,
-		openrtb_ext.ExtAlternateBidderCodes{}, nil, &hookexecution.EmptyHookExecutor{}, time.Now(), nil, nil, false, nil)
+		openrtb_ext.ExtAlternateBidderCodes{}, nil, &hookexecution.EmptyHookExecutor{}, nil, nil, false, nil)
 
 	require.Len(t, adapterBids[openrtb_ext.BidderAppnexus].Bids, 1)
 	assert.Equal(t, &openrtb_ext.ExtBidPrebidDeal{Type: openrtb_ext.DealTypeSponsorship, CPM: ptrutil.ToPtr(3.0), Source: openrtb_ext.DealSourceAdServer},
@@ -5839,6 +5839,8 @@ type bidderBid struct {
 	Type     string                         `json:"bidType,omitempty"`
 	BidVideo *openrtb_ext.ExtBidPrebidVideo `json:"bidVideo,omitempty"`
 	Meta     *openrtb_ext.ExtBidPrebidMeta  `json:"bidMeta,omitempty"`
+	// Deal is the deal metadata as the real bidder code leaves it after the trust check
+	Deal *openrtb_ext.ExtBidPrebidDeal `json:"deal,omitempty"`
 }
 
 type mockIdFetcher map[string]string
@@ -5888,6 +5890,7 @@ func (b *validatingBidder) requestBid(ctx context.Context, bidderRequest BidderR
 							BidVideo:       mockSeatBid.Bids[i].BidVideo,
 							BidType:        openrtb_ext.BidType(mockSeatBid.Bids[i].Type),
 							BidMeta:        mockSeatBid.Bids[i].Meta,
+							Deal:           mockSeatBid.Bids[i].Deal,
 						}
 					}
 				}
